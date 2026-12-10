@@ -68,6 +68,9 @@
               </div>
 
               <button id="btn-create-room" class="btn-primary full">Create Online Room</button>
+              <div id="transport-badge" class="controls-box" style="margin-top:8px;text-align:center;">
+                Detecting multiplayer mode...
+              </div>
             </div>
 
             <div class="card">
@@ -93,7 +96,8 @@
             <div>
               <span class="room-label">ROOM CODE</span>
               <span id="room-code-display" class="room-code">----</span>
-              <button id="btn-copy-code" class="btn-ghost small">Copy</button>
+              <button id="btn-copy-code" class="btn-ghost small">Copy Code</button>
+              <button id="btn-copy-link" class="btn-secondary small">Copy Invite Link</button>
             </div>
             <div class="room-meta" id="room-meta-display"></div>
             <button id="btn-leave-room" class="btn-danger small">Leave Room</button>
@@ -249,7 +253,6 @@
     </div>
   </div>
 
-  <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/js/main.js"></script>
 </body>
 </html>

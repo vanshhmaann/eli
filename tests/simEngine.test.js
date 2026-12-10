@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ARENA_RADIUS, DT, FIGHTERS, GIRLS } from '../shared/constants.js';
-import { ArenaSimulation } from '../shared/simEngine.js';
+import { ARENA_RADIUS, DT, FIGHTERS, GIRLS } from '../public/shared/constants.js';
+import { ArenaSimulation } from '../public/shared/simEngine.js';
 
 test('roster and queens definitions match game requirements', () => {
   assert.deepEqual(Object.keys(FIGHTERS), ['eliminator', 'arnav', 'frostyy']);

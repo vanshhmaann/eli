@@ -7,9 +7,13 @@ import {
 } from '/shared/constants.js';
 import { ArenaSimulation } from '/shared/simEngine.js';
 import { soundFX } from './audio.js';
+import { MultiplayerClient } from './netClient.js';
 import { ArenaScene3D } from './scene3d.js';
 
-const socket = window.io();
+const net = new MultiplayerClient();
+net.init().catch((err) => {
+  console.error('Transport init error:', err);
+});
 
 const arenaContainer = document.getElementById('arena-container');
 const floatingLayer = document.getElementById('floating-text-layer');
@@ -288,7 +292,7 @@ function showVictoryScreen(snapshot) {
   const isOnlineGuest =
     state.activePlayMode === 'online' &&
     state.currentRoom &&
-    state.currentRoom.hostId !== socket.id;
+    state.currentRoom.hostId !== net.id;
   document.getElementById('btn-rematch').classList.toggle('hidden', Boolean(isOnlineGuest));
 
   victoryOverlay.classList.remove('hidden');
@@ -316,7 +320,7 @@ function exitToMenu() {
     state.localLoopId = null;
   }
   if (state.activePlayMode === 'online' && state.currentRoom) {
-    socket.emit('lobby:leave');
+    net.emit('lobby:leave');
     state.currentRoom = null;
     renderOnlineRoomView();
   }
@@ -400,7 +404,7 @@ function startLocalMatch(mode) {
 // Online Input Sender Loop (30 Hz)
 setInterval(() => {
   if (state.activePlayMode === 'online') {
-    socket.emit('game:input', readSinglePlayerInput(true));
+    net.emit('game:input', readSinglePlayerInput(true));
   }
 }, 33);
 
@@ -418,13 +422,13 @@ document.getElementById('btn-victory-menu').addEventListener('click', exitToMenu
 
 document.getElementById('btn-rematch').addEventListener('click', () => {
   if (state.activePlayMode === 'online') {
-    socket.emit('game:rematch');
+    net.emit('game:rematch');
   } else if (state.activePlayMode) {
     startLocalMatch(state.activePlayMode);
   }
 });
 
-// Online Lobby UI & Socket Handlers
+// Online Lobby UI & Multiplayer Transport Handlers
 function renderOnlineRoomView() {
   const entryView = document.getElementById('online-entry-view');
   const roomView = document.getElementById('online-room-view');
@@ -433,7 +437,7 @@ function renderOnlineRoomView() {
   if (!room) {
     entryView.classList.remove('hidden');
     roomView.classList.add('hidden');
-    socket.emit('lobby:list');
+    net.emit('lobby:list');
     return;
   }
 
@@ -457,7 +461,7 @@ function renderOnlineRoomView() {
       <span>
         <strong>${p.playerName}</strong>
         ${p.id === room.hostId ? '👑' : ''}
-        ${p.id === socket.id ? '(You)' : ''}
+        ${p.id === net.id ? '(You)' : ''}
       </span>
       <span style="color:${fCfg.primaryColor};font-weight:800;">
         ${fCfg.name} · ${p.ready ? '✅ Ready' : '⏳ Waiting'}
@@ -466,17 +470,17 @@ function renderOnlineRoomView() {
     playersEl.appendChild(row);
   });
 
-  const isHost = room.hostId === socket.id;
+  const isHost = room.hostId === net.id;
   document.getElementById('room-host-controls').classList.toggle('hidden', !isHost);
   document.getElementById('room-guest-controls').classList.toggle('hidden', isHost);
 
   document.getElementById('room-config-girl').value = room.targetGirl;
   document.getElementById('room-config-size').value = String(room.maxPlayers);
 
-  const me = room.players.find((p) => p.id === socket.id);
+  const me = room.players.find((p) => p.id === net.id);
   if (me) {
     renderFighterPicker('room-fighter-picker', me.fighterId, (id) => {
-      socket.emit('lobby:selectFighter', { fighterId: id });
+      net.emit('lobby:selectFighter', { fighterId: id });
     });
     const readyBtn = document.getElementById('btn-toggle-ready');
     readyBtn.textContent = me.ready ? 'Cancel Ready' : 'Ready Up!';
@@ -484,7 +488,7 @@ function renderOnlineRoomView() {
 }
 
 document.getElementById('btn-create-room').addEventListener('click', () => {
-  socket.emit('lobby:create', {
+  net.emit('lobby:create', {
     playerName: document.getElementById('online-name').value.trim() || 'Warrior',
     fighterId: state.onlineFighter,
     maxPlayers: Number(document.getElementById('online-max-players').value),
@@ -498,7 +502,7 @@ document.getElementById('btn-join-code').addEventListener('click', () => {
     showToast('Enter a 4-letter room code first!');
     return;
   }
-  socket.emit('lobby:join', {
+  net.emit('lobby:join', {
     code,
     playerName: document.getElementById('online-name').value.trim() || 'Challenger',
     fighterId: state.onlineFighter
@@ -506,7 +510,7 @@ document.getElementById('btn-join-code').addEventListener('click', () => {
 });
 
 document.getElementById('btn-refresh-rooms').addEventListener('click', () => {
-  socket.emit('lobby:list');
+  net.emit('lobby:list');
 });
 
 document.getElementById('btn-copy-code').addEventListener('click', () => {
@@ -516,42 +520,66 @@ document.getElementById('btn-copy-code').addEventListener('click', () => {
   }
 });
 
+document.getElementById('btn-copy-link').addEventListener('click', () => {
+  if (state.currentRoom) {
+    const url = `${window.location.origin}${window.location.pathname}?room=${state.currentRoom.code}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    showToast(`Copied invite link for room ${state.currentRoom.code}!`);
+  }
+});
+
 document.getElementById('btn-leave-room').addEventListener('click', () => {
-  socket.emit('lobby:leave');
+  net.emit('lobby:leave');
   state.currentRoom = null;
   renderOnlineRoomView();
 });
 
 document.getElementById('room-config-girl').addEventListener('change', (e) => {
-  socket.emit('lobby:config', { targetGirl: e.target.value });
+  net.emit('lobby:config', { targetGirl: e.target.value });
 });
 
 document.getElementById('room-config-size').addEventListener('change', (e) => {
-  socket.emit('lobby:config', { maxPlayers: Number(e.target.value) });
+  net.emit('lobby:config', { maxPlayers: Number(e.target.value) });
 });
 
 document.getElementById('btn-toggle-ready').addEventListener('click', () => {
-  const me = state.currentRoom?.players.find((p) => p.id === socket.id);
-  if (me) socket.emit('lobby:ready', { ready: !me.ready });
+  const me = state.currentRoom?.players.find((p) => p.id === net.id);
+  if (me) net.emit('lobby:ready', { ready: !me.ready });
 });
 
 document.getElementById('btn-start-online').addEventListener('click', () => {
-  socket.emit('lobby:start', { fillBots: false });
+  net.emit('lobby:start', { fillBots: false });
 });
 
 document.getElementById('btn-start-with-bots').addEventListener('click', () => {
-  socket.emit('lobby:start', { fillBots: true });
+  net.emit('lobby:start', { fillBots: true });
 });
 
-// Socket.IO events
-socket.on('connect', () => {
-  socket.emit('lobby:list');
+net.on('transport:ready', ({ mode }) => {
+  const badge = document.getElementById('transport-badge');
+  if (badge) {
+    badge.textContent =
+      mode === 'socketio'
+        ? '🟢 Connected to Dedicated Arena Server (Socket.IO)'
+        : '🌐 Cloud P2P Mode (WebRTC) — Share Room Code or Invite Link to play across devices!';
+  }
+  const params = new URLSearchParams(window.location.search);
+  const inviteRoom = params.get('room');
+  if (inviteRoom) {
+    const code = inviteRoom.trim().toUpperCase().slice(0, 4);
+    document.getElementById('join-code-input').value = code;
+    showToast(`Invite code "${code}" loaded — click Join to enter the room!`);
+  }
 });
 
-socket.on('lobby:rooms', (openRooms) => {
+net.on('connect', () => {
+  net.emit('lobby:list');
+});
+
+net.on('lobby:rooms', (openRooms) => {
   const listEl = document.getElementById('open-rooms-list');
   if (!openRooms || openRooms.length === 0) {
-    listEl.innerHTML = '<div class="empty-note">No open rooms yet — create one or open another tab!</div>';
+    listEl.innerHTML = '<div class="empty-note">No open rooms yet — create one or share your Invite Link!</div>';
     return;
   }
   listEl.innerHTML = '';
@@ -566,7 +594,7 @@ socket.on('lobby:rooms', (openRooms) => {
       <button class="btn-secondary small">Join</button>
     `;
     item.querySelector('button').addEventListener('click', () => {
-      socket.emit('lobby:join', {
+      net.emit('lobby:join', {
         code: r.code,
         playerName: document.getElementById('online-name').value.trim() || 'Challenger',
         fighterId: state.onlineFighter
@@ -576,36 +604,36 @@ socket.on('lobby:rooms', (openRooms) => {
   });
 });
 
-socket.on('room:joined', (room) => {
+net.on('room:joined', (room) => {
   state.currentRoom = room;
   renderOnlineRoomView();
 });
 
-socket.on('room:update', (room) => {
+net.on('room:update', (room) => {
   state.currentRoom = room;
   if (!state.activePlayMode) renderOnlineRoomView();
 });
 
-socket.on('room:error', (msg) => {
+net.on('room:error', (msg) => {
   showToast(msg);
 });
 
-socket.on('room:notice', (msg) => {
+net.on('room:notice', (msg) => {
   showBanner(msg, 2200);
 });
 
-socket.on('game:started', ({ room, snapshot }) => {
+net.on('game:started', ({ room, snapshot }) => {
   state.currentRoom = room;
   enterMatchView(snapshot, 'online');
 });
 
-socket.on('game:state', (snapshot) => {
+net.on('game:state', (snapshot) => {
   if (state.activePlayMode !== 'online') return;
   scene3d.syncSnapshot(snapshot);
   updateHud(snapshot);
 });
 
-socket.on('game:events', (events) => {
+net.on('game:events', (events) => {
   if (state.activePlayMode !== 'online') return;
   handleCombatEvents(events, scene3d.latestSnapshot);
 });

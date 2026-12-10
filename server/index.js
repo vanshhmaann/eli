@@ -10,8 +10,8 @@ import {
   FIGHTER_ORDER,
   GIRLS,
   TICK_RATE
-} from '../shared/constants.js';
-import { ArenaSimulation } from '../shared/simEngine.js';
+} from '../public/shared/constants.js';
+import { ArenaSimulation } from '../public/shared/simEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,8 +24,6 @@ const io = new Server(server, {
 });
 
 app.use(express.static(path.join(ROOT_DIR, 'public')));
-app.use('/shared', express.static(path.join(ROOT_DIR, 'shared')));
-app.use('/vendor/three', express.static(path.join(ROOT_DIR, 'node_modules', 'three', 'build')));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });

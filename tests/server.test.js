@@ -9,7 +9,7 @@ test('server serves game UI, Three.js bundle, shared modules, and health check',
   const health = await healthRes.json();
   assert.equal(health.ok, true);
 
-  for (const p of ['/', '/css/style.css', '/js/main.js', '/shared/simEngine.js', '/vendor/three/three.module.min.js', '/socket.io/socket.io.js']) {
+  for (const p of ['/', '/css/style.css', '/js/main.js', '/js/netClient.js', '/shared/simEngine.js', '/vendor/three/three.module.min.js', '/vendor/peerjs/peerjs.min.js', '/socket.io/socket.io.js']) {
     const res = await fetch(`${BASE_URL}${p}`);
     assert.equal(res.status, 200, `Expected 200 for ${p}`);
   }
